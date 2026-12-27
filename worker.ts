@@ -13,11 +13,13 @@ import {
 	isPluginJobMessage,
 	isWebhookRetryMessage,
 	isWorkerRealtimeOriginAllowed,
+	markClientNavigation,
 	settleInboundFailure,
 	withD1BookmarkCookie,
 	withD1ReadSession,
 } from "./worker-utils";
 import { runWithD1Session } from "./src/lib/d1-session-context";
+import { serveAppShell } from "./src/lib/app-shell/service";
 import { processImportJob } from "./src/lib/import/jobs";
 import { processPluginJob } from "./src/lib/plugins/host";
 import { autoUpdateJob } from "./src/lib/scheduled/auto-update-job";
@@ -70,7 +72,10 @@ export default {
 			return hub.fetch(hubRequest);
 		}
 
-		const response = await runWithD1Session(d1Session?.session, () => vinextHandler.fetch(request, env, ctx));
+		// The build id is replaced at build time. Development renders every page, so edits show up.
+		const buildId = process.env.NODE_ENV === "production" ? process.env.__VINEXT_BUILD_ID : undefined;
+		const response = await runWithD1Session(d1Session?.session, () =>
+			serveAppShell(request, env, ctx, (target) => vinextHandler.fetch(markClientNavigation(target), env, ctx), buildId));
 		return withD1BookmarkCookie(request, response, d1Session?.session);
 	},
 

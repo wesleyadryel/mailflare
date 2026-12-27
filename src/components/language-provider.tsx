@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_LOCALE, createTranslator, getDirection, loadMessages, resolveLocale, serializeLocaleCookie } from "@/lib/i18n/utils";
 import type { Locale, Messages } from "@/lib/i18n/types";
 import type { LanguageState } from "./language-provider-types";
@@ -37,6 +37,12 @@ export function LanguageProvider({ initialLocale, initialMessages, children }: {
 			setActive({ locale: nextLocale, messages });
 		}).catch(() => undefined);
 	}, []);
+
+	// The server leaves the catalog out of in-app navigations; load it if this provider was mounted by one.
+	const missingCatalog = active.locale !== DEFAULT_LOCALE && !active.messages;
+	useEffect(() => {
+		if (missingCatalog) setLocale(active.locale);
+	}, [missingCatalog, active.locale, setLocale]);
 
 	const value = useMemo<LanguageState>(
 		() => ({ locale: active.locale, setLocale, t: createTranslator(active.locale, active.messages) }),

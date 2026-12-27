@@ -4,6 +4,8 @@ import type { Locale, Messages, PluralKey, TranslationKey } from "./types";
 
 export { DEFAULT_LOCALE } from "./locales";
 export const LOCALE_COOKIE = "mailflare-locale";
+/** Set by `worker.ts` on in-app navigations, because `headers()` hides the framework's own `RSC` header from pages. */
+export const CLIENT_NAVIGATION_HEADER = "x-mailflare-client-navigation";
 export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export function resolveLocale(value: unknown): Locale {

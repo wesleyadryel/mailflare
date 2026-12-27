@@ -1,6 +1,6 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getEnv } from "@/lib/cloudflare";
-import { LOCALE_COOKIE, createTranslator, loadMessages, resolveLocale } from "./utils";
+import { CLIENT_NAVIGATION_HEADER, DEFAULT_LOCALE, LOCALE_COOKIE, createTranslator, loadMessages, resolveLocale } from "./utils";
 import type { Locale, Messages } from "./types";
 
 /** The locale chosen in the preference cookie, for server code that must render in it. */
@@ -17,6 +17,15 @@ export async function loadServerMessages(locale: Locale): Promise<Partial<Messag
 		console.warn(`Falling back to English: ${error instanceof Error ? error.message : error}`);
 		return undefined;
 	}
+}
+
+/**
+ * The catalog the page's `LanguageProvider` starts with. An in-app navigation or link prefetch gets none: the
+ * provider is already mounted and ignores it, and sending 150 KB again was most of that request's CPU time.
+ */
+export async function loadInitialMessages(locale: Locale): Promise<Partial<Messages> | undefined> {
+	if (locale === DEFAULT_LOCALE || (await headers()).has(CLIENT_NAVIGATION_HEADER)) return undefined;
+	return loadServerMessages(locale);
 }
 
 // For server components and route handlers; client components use `useLanguage()`.

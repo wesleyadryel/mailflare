@@ -1,5 +1,6 @@
 import { getDatabaseConfig } from "./src/db/with-database";
 import { withD1Session } from "./src/lib/d1-session-context";
+import { CLIENT_NAVIGATION_HEADER } from "./src/lib/i18n/utils";
 import { findD1Connector } from "./src/lib/platform/registry";
 import { isMissingColumnError, isMissingTableError } from "./src/lib/database-errors";
 import { hasValidSessionMutationOrigin } from "./src/lib/auth/origin";
@@ -47,6 +48,14 @@ export function isImportJobMessage(payload: unknown): payload is ImportJobMessag
 		(payload as { kind?: unknown }).kind === "import.run" &&
 		typeof (payload as { jobId?: unknown }).jobId === "string"
 	);
+}
+
+/** Tells pages that the browser already runs the app, so they can leave out what it has (see `loadInitialMessages`). */
+export function markClientNavigation(request: Request): Request {
+	if (request.headers.get("RSC") !== "1") return request;
+	const headers = new Headers(request.headers);
+	headers.set(CLIENT_NAVIGATION_HEADER, "1");
+	return new Request(request, { headers });
 }
 
 export function isPluginJobMessage(payload: unknown): payload is PluginJobMessage {

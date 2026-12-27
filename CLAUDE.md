@@ -56,6 +56,10 @@ Next.js App Router APIs running on Cloudflare Workers via vinext. Drizzle ORM ov
 
 It also re-exports `RealtimeHub`, which must remain exported from the Worker entrypoint.
 
+### Signed-in pages are served as stored shells
+
+Workers Free allows 10 ms of CPU per request and only tolerates occasional overruns; server-rendering a page takes 30-50 ms, so repeated page loads end in error 1102 (`exceededCpu`). Behind `AuthGuard` the server only ever renders the splash screen, so `serveAppShell` (`src/lib/app-shell/service.ts`, called from `worker.ts` `fetch`) renders each route in `APP_SHELL_ROUTES` once per language, branding and build, stores the HTML under `app-shell/` in `env.BUCKET`, and answers later full page loads from there. The render gets a request carrying only the locale cookie, so a shell cannot hold user data; keep it that way. Ids are replaced by placeholders of the same length, because the RSC payload in the HTML has length prefixes. Do not list a page that reads cookies, the user or the database on the server. RSC navigations, URLs with a query string, development and the Node runtime render as usual. RSC navigations leave the language catalog out (`markClientNavigation` in `worker-utils.ts`, `loadInitialMessages`), since the mounted `LanguageProvider` has it.
+
 ### Mail pipeline
 
 Inbound: `email` handler → R2 → queue → `processInboundMessage` (`src/lib/email/inbound.ts`) → `resolveInboundAddress` routing decision (deliver / reject / forward) → `parseRawMime` (postal-mime) → insert message + attachments → upsert contacts → `dispatchWebhooks` → `notifyUsersOfNewMessage` over the Durable Object.

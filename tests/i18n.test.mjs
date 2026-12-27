@@ -40,8 +40,9 @@ async function bundleI18n(outfile, extraLocale = false) {
 					const initialMessages = await loadMessages(locale);
 					return renderToStaticMarkup(createElement(LanguageProvider, { initialLocale: locale, initialMessages }, createElement(Probe), createElement(LanguageSelector)));
 				}
-				export async function renderLayout(cookieValue) {
+				export async function renderLayout(cookieValue, requestHeaders = {}) {
 					globalThis.testLocaleCookie = cookieValue;
+					globalThis.testRequestHeaders = requestHeaders;
 					return renderToStaticMarkup(await RootLayout({ children: createElement(Probe) }));
 				}
 			`,
@@ -66,7 +67,7 @@ async function bundleI18n(outfile, extraLocale = false) {
 				}));
 				builder.onResolve({ filter: /^(next\/headers|@\/components\/providers|@\/lib\/cloudflare|\.\/home-server-utils)$/ }, (args) => ({ path: args.path, namespace: "stub" }));
 				builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "next/headers"
-					? 'export async function cookies() { return { get(name) { return name === "mailflare-locale" && globalThis.testLocaleCookie !== undefined ? { value: globalThis.testLocaleCookie } : undefined; } }; }'
+					? 'export async function cookies() { return { get(name) { return name === "mailflare-locale" && globalThis.testLocaleCookie !== undefined ? { value: globalThis.testLocaleCookie } : undefined; } }; } export async function headers() { return new Headers(globalThis.testRequestHeaders); }'
 					: path === "./home-server-utils"
 							? 'export async function getHomeBranding() { return { appName: "Mailflare", hasCustomIcon: false, canCustomizeBranding: false }; }'
 							: path === "@/lib/cloudflare"
@@ -154,6 +155,12 @@ test("provider server rendering uses initial locale and labels the native langua
 	// Options are built from these two registry exports in language-selector.tsx.
 	for (const code of Object.keys(i18n.locales)) assert.ok(i18n.supportedLocales.includes(code), `${code} is listed in the selector`);
 	assert.equal(i18n.locales["pt-BR"].label, "Português (Brasil)");
+});
+
+test("in-app navigations keep the locale but leave out the catalog the browser already has", async () => {
+	const html = await i18n.renderLayout("pt-BR", { "x-mailflare-client-navigation": "1" });
+	assert.match(html, /<html lang="pt-BR"/);
+	assert.doesNotMatch(html, /<span>Entrada<\/span>/);
 });
 
 test("root layout passes the same cookie locale to HTML and provider on first render", async () => {
